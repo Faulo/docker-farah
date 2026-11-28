@@ -12,7 +12,6 @@
       <dependency id="7zip" />
       <dependency id="unzip" />
       <dependency id="curl" />
-      <dependency id="composer" />
       <dependency id="imagemagick" />
       <dependency id="firefox" />
       <dependency id="powershell-core" />

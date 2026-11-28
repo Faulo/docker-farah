@@ -179,7 +179,7 @@ Describe "Farah runtime [$Os, PHP $Variant]" {
 			)
 			$powerShellMajor | Should -Be '7'
 
-            foreach ($package in @('powershell-core', 'firefox', 'vcredist140', 'composer')) {
+            foreach ($package in @('powershell-core', 'firefox', 'vcredist140')) {
 				$installed = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments @(
 					'run', '--rm', $Image,
 					'choco', 'list', '--local-only', '--exact', $package, '--limit-output'
@@ -276,7 +276,7 @@ Describe "Farah HTTP behavior [$Os, PHP $Variant]" {
             }
         }
 
-        It 'serves <Path> with the configured media type' -Skip:($PageType -eq 'html' -and $Variant -in @('7.4', '8.0', '8.1')) -ForEach @(
+        It 'serves <Path> with the configured media type' -ForEach @(
             @{ Path = '/phpinfo/' }
             @{ Path = '/consumer-sitemap/' }
         ) {

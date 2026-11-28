@@ -16,8 +16,8 @@ and tools for image processing, browser automation, and archive handling.
 
 ## Available images
 
-PHP variants are available for `7.4`, `8.0`, `8.1`, `8.2`, `8.3`, `8.4`,
-and `8.5`. The `latest` tag family currently aliases PHP `8.5`.
+Active PHP variants are `8.2`, `8.3`, `8.4`, and `8.5`, all built with
+Zend Thread Safety (ZTS). The `latest` tag family aliases PHP `8.5`.
 
 | Tag, shown for PHP 8.5 | Platform |
 | --- | --- |
@@ -33,16 +33,18 @@ for automatic platform selection, a PHP tag to select a release line, or a
 platform-specific tag when your deployment needs one. Use an image digest
 when a deployment needs a fixed image revision.
 
-Linux variants use Debian Trixie Slim. Windows variants use
+Linux variants use the official PHP ZTS images on Debian Trixie Slim.
+Both platforms run PHP through Apache FastCGI. Windows variants use
 `faulo/choco:windowsservercore-ltsc2019` and require a compatible Windows
 container engine and isolation mode.
 
-Legacy PHP variants remain available for compatibility. PHP 7.4 through 8.1
-no longer receive upstream security updates; consult
+Previously published PHP 7.4 through 8.1 tags remain available, but are no
+longer rebuilt or tested. Those frozen images retain their previous runtime
+and extensions. These PHP branches no longer receive upstream security updates; consult
 [PHP's supported versions](https://www.php.net/supported-versions.php) when
 choosing a release.
 
-### PHP2Shell security status
+### Historical PHP2Shell security status
 
 Verified on **2026-10-24** against the images published by
 [this build](https://github.com/Faulo/docker-farah/actions/runs/40089886123).
@@ -226,17 +228,36 @@ to the PHP information endpoint for your deployment. Configuration sources are
 | UnZip and 7-Zip | Archive handling |
 | PowerShell on Windows | Windows automation |
 
-Every Linux PHP variant installs the latest stable Composer 2 PHAR from
+Every active PHP variant installs the latest stable Composer 2 PHAR from
 [Composer's official download channel](https://getcomposer.org/download/).
-Windows variants install Composer through Chocolatey. The same integration
+Windows PHP comes directly from the official Windows release archives,
+selecting the newest patch in the requested PHP branch and its x64 TS build.
+Chocolatey supplies the remaining Windows tools. The same integration
 test initializes a project and verifies that `composer exec` exits successfully,
 prints the expected output, and leaves stderr empty on every PHP variant.
 
-Linux PHP packages include curl, DS, GD, Imagick, IMAP, Intl, Mbstring, MySQL,
-XML, and Zip extensions. Exact package and extension declarations are maintained
-in [`linux/`](linux) and [`windows/`](windows), including a manifest for
-each PHP release. Linux applications must use native Linux executables; Wine
-is not included.
+Included PHP extensions cover curl, DS, GD, Imagick, Intl, Mbstring, MySQL,
+parallel, sockets, XML/XSL, Zip, and OPcache. The shared downloadable extension
+manifest is [`common/php-extensions.packages`](common/php-extensions.packages);
+Linux bundled extensions are listed in
+[`linux/php-extensions.packages`](linux/php-extensions.packages), and Windows
+bundled extensions are enabled in [`windows/php.ini`](windows/php.ini).
+
+DS, Imagick, and parallel are downloaded during each uncached build. Linux
+compiles them against the selected ZTS PHP runtime using
+[install-php-extensions](https://github.com/mlocati/docker-php-extension-installer).
+The [Windows installer](windows/Install-Php.ps1) selects the latest stable
+compatible official PECL archive for the PHP branch, TS setting, compiler,
+and x64 architecture, including supporting DLLs. No extension DLLs are stored
+in this repository. DS follows the latest stable 1.x release because DS 2
+removes collection APIs used by Farah. Rebuild without cache to refresh
+downloaded releases independently of source changes.
+
+The active images no longer include ext-imap. Applications that require it
+must migrate to a PHP IMAP client compatible with ZTS; the Slothsoft Unity
+migration is tracked in [slothsoft-unity#17](https://github.com/Faulo/slothsoft-unity/issues/17).
+Existing NTS extension binaries cannot be loaded into these ZTS images.
+Linux applications must use native Linux executables; Wine is not included.
 
 ### Firefox automation
 
@@ -265,7 +286,8 @@ dotnet test docker-farah.sln --configuration Release --logger junit
 ```
 
 The Pester integration tests in [`tests/`](tests) cover installed tools,
-PHP versions and extensions, Composer, Firefox's first WebDriver session,
+PHP versions, ZTS in both CLI and HTTP, native DS and Imagick operations,
+parallel runtime execution in both SAPIs, Composer, Firefox's first WebDriver session,
 server startup, command overrides, HTTP responses, page media types, and
 the health probe.
 

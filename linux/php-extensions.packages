@@ -1,0 +1,10 @@
+exif
+gd
+intl
+mbstring
+mysqli
+opcache
+pdo_mysql
+sockets
+xsl
+zip

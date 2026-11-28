@@ -15,50 +15,41 @@ RUN case "$TARGETARCH" in \
     esac \
  && dotnet publish --runtime "linux-${runtimeArchitecture}"
 
-FROM debian:trixie-slim
+FROM php:${PHP_VERSION}-zts-trixie
 
-ARG PHP_VERSION
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
-ENV PHP_VERSION=${PHP_VERSION}
 ENV MOZ_DISABLE_CONTENT_SANDBOX=1
 WORKDIR /var/www
 
-# Package sources
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && apt-get clean \
- && rm -rf /var/lib/apt/lists/*
-
-ADD https://packages.sury.org/debsuryorg-archive-keyring.deb /tmp/debsuryorg-archive-keyring.deb
-
-RUN dpkg -i /tmp/debsuryorg-archive-keyring.deb \
- && echo 'deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ trixie main' \
-      > /etc/apt/sources.list.d/php.list \
- && rm -f /tmp/debsuryorg-archive-keyring.deb
-
-# Resolve common tools and the selected PHP version in one APT transaction.
 COPY linux/farah-common.packages /tmp/farah-common.packages
-COPY linux/farah-${PHP_VERSION}.packages /tmp/farah.packages
 
 RUN apt-get update \
- && cat /tmp/farah.packages >> /tmp/farah-common.packages \
  && xargs apt-get install -y --no-install-recommends < /tmp/farah-common.packages \
- && rm -f /tmp/farah-common.packages /tmp/farah.packages \
+ && rm -f /tmp/farah-common.packages \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
+
+ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/install-php-extensions
+COPY linux/php-extensions.packages /tmp/extensions/bundled.packages
+COPY common/php-extensions.packages /tmp/extensions/downloaded.packages
+RUN tr -d '\r' < /tmp/extensions/bundled.packages > /tmp/php-extensions.packages \
+ && tr -d '\r' < /tmp/extensions/downloaded.packages >> /tmp/php-extensions.packages \
+ && xargs install-php-extensions < /tmp/php-extensions.packages \
+ && rm -rf /tmp/extensions /tmp/php-extensions.packages
 
 COPY linux/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 
 # Farah
-COPY --from=build --chmod=755 /solution/common/Farah/bin/Release/net9.0/linux-*/publish/farah /farah/farah
+COPY --from=build --chmod=755 /solution/common/Farah/bin/Release/net9.0/linux-*/publish/farah /farah/bin/farah
 COPY --chmod=777 linux/farah/index.php /farah/index.php
 # The bundled front controller uses /farah as its working directory.
 RUN install -d -o www-data -g www-data /farah/.cache /farah/.data
 RUN git config --global --add safe.directory '*'
 ENV FARAH_AUTOLOAD_FILE="/var/www/vendor/autoload.php" \
-    PATH="/farah:${PATH}"
+    PATH="/farah/bin:${PATH}"
 HEALTHCHECK CMD ["farah", "health"]
+ENTRYPOINT []
 CMD ["farah", "serve"]
 
 # Composer
@@ -71,10 +62,7 @@ RUN composer require slothsoft/farah --no-interaction --prefer-dist --optimize-a
  && install -d -o www-data -g www-data /var/www/html \
  && rm -f /var/www/html/index.html \
  && test -f /var/www/vendor/autoload.php \
- && test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = "$PHP_VERSION" \
- && ! dpkg-query --show --showformat='${binary:Package}\t${db:Status-Abbrev}\n' 'php[0-9]*' 2> /dev/null \
-        | awk '$2 == "ii" { print $1 }' \
-        | grep -Ev "^php${PHP_VERSION}(-|$)" \
+ && php -r 'exit(PHP_ZTS ? 0 : 1);' \
  && composer --version \
  && firefox --version \
  && git --version \
@@ -85,14 +73,20 @@ RUN composer require slothsoft/farah --no-interaction --prefer-dist --optimize-a
 # Apache
 ENV SERVER_NAME=localhost
 EXPOSE 80
-COPY linux/php.ini /etc/php/${PHP_VERSION}/apache2/conf.d/99-farah.ini
+COPY linux/php.ini /usr/local/etc/php/conf.d/99-farah.ini
 COPY linux/apache.conf /etc/apache2/conf-available/custom.conf
 COPY --chmod=755 linux/apache2-foreground /usr/local/bin/apache2-foreground
-RUN a2enconf custom \
+RUN a2enmod fcgid \
+ && a2enconf custom \
+ && apache2ctl -t \
  && php -v \
  && php -m \
- && php --ri imap \
+ && php --ri parallel \
  && php --ri imagick \
- && php -m | grep -Fx 'Zend OPcache' \
- && openssl version | grep -E '^OpenSSL 3\.' \
- && curl --version | grep -E 'OpenSSL/3\.'
+ && php -m > /tmp/php-modules \
+ && grep -Fx 'Zend OPcache' /tmp/php-modules \
+ && openssl version > /tmp/openssl-version \
+ && grep -E '^OpenSSL 3\.' /tmp/openssl-version \
+ && curl --version > /tmp/curl-version \
+ && grep -E 'OpenSSL/3\.' /tmp/curl-version \
+ && rm -f /tmp/php-modules /tmp/openssl-version /tmp/curl-version
