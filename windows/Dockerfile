@@ -118,6 +118,7 @@ COPY windows/farah/index.php C:/farah/index.php
 RUN git config --global --add safe.directory *; \
     C:/ProgramData/chocolatey/tools/shimgen.exe --output=C:/ProgramData/chocolatey/bin/farah.exe --path=C:/farah/farah.exe; \
     if ($LASTEXITCODE -ne 0) { throw ('Creating farah.exe failed with exit code {0}' -f $LASTEXITCODE) }
-ENV FARAH_AUTOLOAD_FILE="C:/www/vendor/autoload.php"
+ENV FARAH_APP_ROOT="C:/www" \
+    FARAH_AUTOLOAD_FILE="vendor/autoload.php"
 HEALTHCHECK CMD ["farah", "health"]
 CMD ["farah", "serve"]

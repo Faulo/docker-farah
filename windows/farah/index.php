@@ -6,6 +6,12 @@ use Slothsoft\Farah\RequestStrategy\LookupAssetStrategy;
 use Slothsoft\Farah\RequestStrategy\LookupPageStrategy;
 use Slothsoft\Farah\ResponseStrategy\SendHeaderAndBodyStrategy;
 
+$appRoot = getenv('FARAH_APP_ROOT');
+if ($appRoot !== false && $appRoot !== '' && !@chdir($appRoot)) {
+    http_response_code(500);
+    throw new RuntimeException('Unable to enter FARAH_APP_ROOT directory: ' . $appRoot);
+}
+
 require_once getenv('FARAH_AUTOLOAD_FILE');
 
 $request = MessageFactory::createServerRequest($_SERVER, $_REQUEST, $_FILES);

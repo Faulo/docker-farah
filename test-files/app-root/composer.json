@@ -1,0 +1,8 @@
+{
+    "name": "slothsoft/app-root-integration-test",
+    "autoload": {
+        "files": [
+            "bootstrap.php"
+        ]
+    }
+}

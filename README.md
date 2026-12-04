@@ -165,7 +165,26 @@ and sitemap registration.
 | --- | --- | --- |
 | Application root and Composer working directory | `/var/www` | `C:/www` |
 | Public document root | `/var/www/html` | `C:/www/html` |
-| Default Composer autoloader | `/var/www/vendor/autoload.php` | `C:/www/vendor/autoload.php` |
+| Default HTTP working directory (`FARAH_APP_ROOT`) | `/var/www` | `C:/www` |
+| Default Composer autoloader (`FARAH_AUTOLOAD_FILE`) | `vendor/autoload.php` | `vendor/autoload.php` |
+
+Before loading Composer and application bootstrap code, the Farah front
+controller changes to `FARAH_APP_ROOT`. Relative file paths in bootstrap and
+HTTP requests therefore resolve from the application root. If the configured
+directory cannot be entered, the controller returns HTTP 500 and reports the
+configuration error before loading the autoloader. An unset or empty
+`FARAH_APP_ROOT` preserves PHP's existing working directory.
+
+Override `FARAH_APP_ROOT` for a different application layout. For example, a
+DDEV setup reusing the front controller sets `FARAH_APP_ROOT=/var/www/html`.
+Relative `FARAH_AUTOLOAD_FILE` values resolve from that root; absolute
+autoloader overrides remain supported. This setting controls HTTP requests;
+the launcher's Composer working directory remains the platform application
+root listed above.
+
+Cache and data locations are application configuration. The Dockerfiles do
+not create `.cache` or `.data` directories beside the front controller;
+configure the required locations and permissions in your application.
 
 Apache routes requests without a matching public resource through the bundled
 Farah front controller. The `/slothsoft@farah/phpinfo` route also provides
@@ -177,7 +196,8 @@ the endpoint used by the image's health check.
 | --- | --- | --- |
 | `SERVER_NAME` | `localhost` | Apache server name |
 | `COMPOSER_UPDATE` | `install` | Composer startup mode, listed below |
-| `FARAH_AUTOLOAD_FILE` | Platform-specific path above | Autoloader loaded by the Farah front controller |
+| `FARAH_APP_ROOT` | `/var/www` on Linux, `C:/www` on Windows | HTTP working directory, entered before Composer bootstrap |
+| `FARAH_AUTOLOAD_FILE` | `vendor/autoload.php` | Autoloader path relative to `FARAH_APP_ROOT`, or an absolute path |
 | `FARAH_PAGE_TYPE` | Unset | Default stream for sitemap pages without an explicit stream, on PHP 8.2 and newer |
 | `MOZ_DISABLE_CONTENT_SANDBOX` | `1` | Disable Firefox's content-process sandbox for browser automation |
 
@@ -253,6 +273,11 @@ in this repository. DS follows the latest stable 1.x release because DS 2
 removes collection APIs used by Farah. Rebuild without cache to refresh
 downloaded releases independently of source changes.
 
+PHP 8.6 is not published yet: DS 1.8.0 fails to compile against its Linux
+headers, and the required DS 1.x extension has no compatible official Windows
+TS build. The `latest` tag remains on PHP 8.5 until upstream DS compatibility
+is available and both platforms pass validation.
+
 The active images no longer include ext-imap. Applications that require it
 must migrate to a PHP IMAP client compatible with ZTS; the Slothsoft Unity
 migration is tracked in [slothsoft-unity#17](https://github.com/Faulo/slothsoft-unity/issues/17).
@@ -288,7 +313,8 @@ dotnet test docker-farah.sln --configuration Release --logger junit
 The Pester integration tests in [`tests/`](tests) cover installed tools,
 PHP versions, ZTS in both CLI and HTTP, native DS and Imagick operations,
 parallel runtime execution in both SAPIs, Composer, Firefox's first WebDriver session,
-server startup, command overrides, HTTP responses, page media types, and
+server startup, command overrides, HTTP application roots and bootstrap-relative
+file access, absolute autoloader overrides, invalid root errors, page media types, and
 the health probe.
 
 Both Dockerfiles use the repository root as their build context.

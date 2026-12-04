@@ -43,10 +43,9 @@ COPY linux/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 # Farah
 COPY --from=build --chmod=755 /solution/common/Farah/bin/Release/net9.0/linux-*/publish/farah /farah/bin/farah
 COPY --chmod=777 linux/farah/index.php /farah/index.php
-# The bundled front controller uses /farah as its working directory.
-RUN install -d -o www-data -g www-data /farah/.cache /farah/.data
 RUN git config --global --add safe.directory '*'
-ENV FARAH_AUTOLOAD_FILE="/var/www/vendor/autoload.php" \
+ENV FARAH_APP_ROOT="/var/www" \
+    FARAH_AUTOLOAD_FILE="vendor/autoload.php" \
     PATH="/farah/bin:${PATH}"
 HEALTHCHECK CMD ["farah", "health"]
 ENTRYPOINT []
