@@ -186,6 +186,10 @@ Cache and data locations are application configuration. The Dockerfiles do
 not create `.cache` or `.data` directories beside the front controller;
 configure the required locations and permissions in your application.
 
+Both images use the shared [Farah front controller](common/index.php).
+The public document root starts empty, allowing it to be used as a Windows
+bind-mount destination. Your application can supply its own index page.
+
 Apache routes requests without a matching public resource through the bundled
 Farah front controller. The `/slothsoft@farah/phpinfo` route also provides
 the endpoint used by the image's health check.

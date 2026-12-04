@@ -104,6 +104,7 @@ RUN $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
     if ($LASTEXITCODE -ne 0) { throw ('Apache configuration check failed with exit code {0}' -f $LASTEXITCODE) }
 
 # Default application
+# Keep C:/www/html empty for Windows bind mounts.
 # hadolint shell=powershell
 RUN New-Item -ItemType Directory -Path C:/www/html -Force | Out-Null; \
     composer require slothsoft/farah --no-interaction --prefer-dist --optimize-autoloader; \
@@ -113,7 +114,7 @@ RUN New-Item -ItemType Directory -Path C:/www/html -Force | Out-Null; \
 
 # Farah
 COPY --from=build C:/solution/common/Farah/bin/Release/net9.0/win-x64/publish/ C:/farah/
-COPY windows/farah/index.php C:/farah/index.php
+COPY common/index.php C:/farah/index.php
 # hadolint shell=powershell
 RUN git config --global --add safe.directory *; \
     C:/ProgramData/chocolatey/tools/shimgen.exe --output=C:/ProgramData/chocolatey/bin/farah.exe --path=C:/farah/farah.exe; \
