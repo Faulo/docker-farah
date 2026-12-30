@@ -31,11 +31,12 @@ BeforeAll {
 Describe "ZTS extension behavior [$Context, PHP $Variant]" {
     BeforeAll {
         $container = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments @(
-            'run', '--detach', '--env', 'COMPOSER_UPDATE=skip', $Image
+            'create', '--env', 'COMPOSER_UPDATE=skip', $Image
         )
         $scriptPath = $Os -eq 'windows' ? 'C:/www/html/runtime-contract.php' : '/var/www/html/runtime-contract.php'
         $fixture = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../test-files/runtime-contract.php'))
         Invoke-Docker -Context $Context -Arguments @('cp', $fixture, "${container}:$scriptPath")
+        Invoke-Docker -Context $Context -Arguments @('start', $container)
     }
 
     AfterAll {
@@ -62,7 +63,8 @@ Describe "ZTS extension behavior [$Context, PHP $Variant]" {
         }
 
         It 'uses native DS collections' {
-            @($result.vector) | Should -Be @(1, 2, 3)
+            $result.dsMajor | Should -Be 2
+            @($result.sequence) | Should -Be @(1, 2, 3)
         }
 
         It 'creates images with Imagick' {

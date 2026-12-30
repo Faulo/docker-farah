@@ -7,6 +7,6 @@
         ]
     },
     "require": {
-        "slothsoft/farah": "^1.29.3"
+        "slothsoft/farah": "^2.0"
     }
 }

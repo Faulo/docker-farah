@@ -8,7 +8,7 @@ COPY . .
 
 RUN dotnet publish --runtime win-x64
 
-FROM faulo/choco:windowsservercore-ltsc2019
+FROM faulo/choco:windowsservercore-ltsc2019 AS runtime
 
 SHELL ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell", "-NonInteractive", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
 
@@ -69,7 +69,7 @@ RUN $httpdConfig = 'C:/Users/ContainerAdministrator/AppData/Roaming/Apache24/con
 
 ARG PHP_VERSION=8.2
 ENV PHP_VERSION=${PHP_VERSION}
-COPY windows/Install-Php.ps1 common/php-extensions.packages C:/build/
+COPY windows/Install-Php.ps1 windows/php-extensions.packages C:/build/
 COPY windows/php.ini C:/tools/php/php.ini
 # hadolint shell=powershell
 RUN & C:/build/Install-Php.ps1 -Version $env:PHP_VERSION; \
@@ -95,22 +95,13 @@ RUN $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
     if ($LASTEXITCODE -ne 0) { throw ('php -m failed with exit code {0}' -f $LASTEXITCODE) }; \
     $phpInfo = php -i; \
     if ($LASTEXITCODE -ne 0) { throw ('php -i failed with exit code {0}' -f $LASTEXITCODE) }; \
-    $openSslPattern = '3\.'; \
+    $openSslPattern = if ($env:PHP_VERSION -eq '8.6') { '4\.' } else { '3\.' }; \
     if (-not ($phpInfo -match ('^OpenSSL Library Version => OpenSSL ' + $openSslPattern))) { throw ('PHP {0} is using an unexpected OpenSSL version' -f $env:PHP_VERSION) }; \
     if (-not ($phpInfo -match ('^SSL Version => OpenSSL/' + $openSslPattern))) { throw ('PHP {0} curl is using an unexpected OpenSSL version' -f $env:PHP_VERSION) }; \
     & $composerShim --version; \
     if ($LASTEXITCODE -ne 0) { throw ('composer.exe failed with exit code {0}' -f $LASTEXITCODE) }; \
     C:/Users/ContainerAdministrator/AppData/Roaming/Apache24/bin/httpd.exe -t; \
     if ($LASTEXITCODE -ne 0) { throw ('Apache configuration check failed with exit code {0}' -f $LASTEXITCODE) }
-
-# Default application
-# Keep C:/www/html empty for Windows bind mounts.
-# hadolint shell=powershell
-RUN New-Item -ItemType Directory -Path C:/www/html -Force | Out-Null; \
-    composer require slothsoft/farah --no-interaction --prefer-dist --optimize-autoloader; \
-    if ($LASTEXITCODE -ne 0) { throw ('composer require failed with exit code {0}' -f $LASTEXITCODE) }; \
-    composer config license proprietary; \
-    if ($LASTEXITCODE -ne 0) { throw ('composer config failed with exit code {0}' -f $LASTEXITCODE) }
 
 # Farah
 COPY --from=build C:/solution/common/Farah/bin/Release/net9.0/win-x64/publish/ C:/farah/
@@ -121,5 +112,13 @@ RUN git config --global --add safe.directory *; \
     if ($LASTEXITCODE -ne 0) { throw ('Creating farah.exe failed with exit code {0}' -f $LASTEXITCODE) }
 ENV FARAH_APP_ROOT="C:/www" \
     FARAH_AUTOLOAD_FILE="vendor/autoload.php"
-HEALTHCHECK CMD ["farah", "health"]
 CMD ["farah", "serve"]
+
+FROM runtime AS application
+
+# hadolint shell=powershell
+RUN composer require slothsoft/farah --no-interaction --prefer-dist --optimize-autoloader; \
+    if ($LASTEXITCODE -ne 0) { throw ('composer require failed with exit code {0}' -f $LASTEXITCODE) }; \
+    composer config license proprietary; \
+    if ($LASTEXITCODE -ne 0) { throw ('composer config failed with exit code {0}' -f $LASTEXITCODE) }
+HEALTHCHECK CMD ["farah", "health"]

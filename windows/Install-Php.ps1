@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('8.2', '8.3', '8.4', '8.5')]
+    [ValidateSet('8.2', '8.3', '8.4', '8.5', '8.6')]
     [string] $Version,
 
     [string] $ExtensionManifest = 'C:/build/php-extensions.packages'

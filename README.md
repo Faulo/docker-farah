@@ -261,26 +261,34 @@ test initializes a project and verifies that `composer exec` exits successfully,
 prints the expected output, and leaves stderr empty on every PHP variant.
 
 Included PHP extensions cover curl, DS, GD, Imagick, Intl, Mbstring, MySQL,
-parallel, sockets, XML/XSL, Zip, and OPcache. The shared downloadable extension
-manifest is [`common/php-extensions.packages`](common/php-extensions.packages);
-Linux bundled extensions are listed in
-[`linux/php-extensions.packages`](linux/php-extensions.packages), and Windows
+parallel, sockets, XML/XSL, Zip, and OPcache. Rebuild without cache to
+refresh downloaded extensions.
+
+All Linux PHP versions use [one extension manifest](linux/php-extensions.packages).
+Each row contains a module name and an optional fallback archive URL.
+The [Linux installer](linux/install-extensions.sh) builds bundled modules with
+[install-php-extensions](https://github.com/mlocati/docker-php-extension-installer).
+For external modules, it compiles the latest stable PECL source archive
+against the image's ZTS PHP and checks that PHP can load it before installation.
+
+DS and Imagick have upstream fallbacks for PHP 8.6 compatibility. The installer
+tries the second column only if PECL returns HTTP 404 or the release fails to
+configure, compile, or load. Other download errors stop the build. Parallel
+has no fallback. Each uncached build tries PECL first, so a compatible release
+automatically takes precedence without a manifest change.
+
+The [Windows installer](windows/Install-Php.ps1) reads
+[`windows/php-extensions.packages`](windows/php-extensions.packages) and
+selects the latest stable official PECL archive matching each constraint,
+PHP branch, TS setting, compiler, and x64 architecture. The archive supplies
+supporting DLLs. No extension DLLs are stored in this repository. Windows
 bundled extensions are enabled in [`windows/php.ini`](windows/php.ini).
 
-DS, Imagick, and parallel are downloaded during each uncached build. Linux
-compiles them against the selected ZTS PHP runtime using
-[install-php-extensions](https://github.com/mlocati/docker-php-extension-installer).
-The [Windows installer](windows/Install-Php.ps1) selects the latest stable
-compatible official PECL archive for the PHP branch, TS setting, compiler,
-and x64 architecture, including supporting DLLs. No extension DLLs are stored
-in this repository. DS follows the latest stable 1.x release because DS 2
-removes collection APIs used by Farah. Rebuild without cache to refresh
-downloaded releases independently of source changes.
-
-PHP 8.6 is not published yet: DS 1.8.0 fails to compile against its Linux
-headers, and the required DS 1.x extension has no compatible official Windows
-TS build. The `latest` tag remains on PHP 8.5 until upstream DS compatibility
-is available and both platforms pass validation.
+Local builds require `slothsoft/farah:^2.0` and use **DS 2** for all PHP versions.
+This is a breaking change from published DS 1 images. Applications should
+require `"ext-ds": "^2.0"`,
+use `Ds\Seq` in place of `Ds\Vector`, and review custom map keys that
+implement `Ds\Hashable` for migration to `Ds\Key`.
 
 The active images no longer include ext-imap. Applications that require it
 must migrate to a PHP IMAP client compatible with ZTS; the Slothsoft Unity
@@ -333,6 +341,20 @@ docker --context linux build --build-arg PHP_VERSION=8.5 --tag tmp/farah:latest 
 ```console
 docker --context windows build --build-arg PHP_VERSION=8.5 --tag tmp/farah:latest --file windows/Dockerfile .
 ```
+
+### Local PHP 8.6 preview
+
+PHP 8.6 is outside the publication matrix. The `latest` tag stays on PHP 8.5.
+Build the preview with either local daemon.
+
+```console
+docker --context linux build --build-arg PHP_VERSION=8.6 --tag tmp/farah:8.6 --file linux/Dockerfile .
+docker --context windows build --build-arg PHP_VERSION=8.6 --tag tmp/farah:8.6 --file windows/Dockerfile .
+```
+
+To test PHP and Apache independently, add `--target runtime` to a build
+command. That stage omits the bundled application and its health check.
+Set `COMPOSER_UPDATE=skip` when starting it without an application.
 
 Images are rebuilt on a monthly schedule and when changes are published.
 The shared [Docker publication workflow](https://github.com/Faulo/workflows-docker)

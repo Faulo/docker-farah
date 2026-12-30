@@ -48,6 +48,7 @@ BeforeAll {
         $fixture = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../test-files/application'))
 
         Invoke-Docker -Context $Context -Arguments @('cp', (Join-Path $fixture '.'), "${Container}:${applicationDirectory}")
+        Invoke-Docker -Context $Context -Arguments @('start', $Container)
         Invoke-Docker -Context $Context -Arguments @('exec', $Container, $composer, 'dump-autoload', '--no-interaction', '--optimize')
     }
 
@@ -254,7 +255,7 @@ Describe "Farah HTTP behavior [$Os, PHP $Variant]" {
         BeforeAll {
             $container = $null
             $container = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments @(
-                'run', '--detach',
+                'create',
                 '--env', 'COMPOSER_UPDATE=skip',
                 '--env', "FARAH_PAGE_TYPE=$PageType",
                 $Image

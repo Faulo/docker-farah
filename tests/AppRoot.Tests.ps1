@@ -67,22 +67,22 @@ Describe "Application root HTTP contract [$Context, $Image]" {
             $inheritedRoot = [Environment]::GetEnvironmentVariable('FARAH_APP_ROOT', 'Process')
             try {
                 if ($Unset) { [Environment]::SetEnvironmentVariable('FARAH_APP_ROOT', $null, 'Process') }
-                $container = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments (@('run', '--detach') + $environment + @($Image))
+                $container = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments (@('create') + $environment + @($Image))
             } finally {
                 if ($Unset) { [Environment]::SetEnvironmentVariable('FARAH_APP_ROOT', $inheritedRoot, 'Process') }
             }
-            # Generate a real Composer files bootstrap, without downloading dependencies.
+            # Hyper-V only allows docker cp before the container starts.
             Invoke-Docker -Context $Context -Arguments @('cp', (Join-Path $fixture '.'), "${container}:$defaultRoot/")
-            Invoke-Docker -Context $Context -Arguments @('exec', $container, $composer, 'dump-autoload', '--no-interaction', '--working-dir', $defaultRoot)
             if ($Preserve) {
                 Invoke-Docker -Context $Context -Arguments @('cp', (Join-Path $fixture '.'), "${container}:$appRoot/")
             }
             if ($Custom) {
-                Invoke-Docker -Context $Context -Arguments @('exec', $container, 'php', '-r', 'mkdir($argv[1], 0777, true);', $appRoot)
-                Invoke-Docker -Context $Context -Arguments @('cp', (Join-Path $fixture '.'), "${container}:$appRoot/")
-                if (-not $Absolute) {
-                    Invoke-Docker -Context $Context -Arguments @('exec', $container, $composer, 'dump-autoload', '--no-interaction', '--working-dir', $appRoot)
-                }
+                Invoke-Docker -Context $Context -Arguments @('cp', $fixture, "${container}:$appRoot")
+            }
+            Invoke-Docker -Context $Context -Arguments @('start', $container)
+            Invoke-Docker -Context $Context -Arguments @('exec', $container, $composer, 'dump-autoload', '--no-interaction', '--working-dir', $defaultRoot)
+            if ($Custom -and -not $Absolute) {
+                Invoke-Docker -Context $Context -Arguments @('exec', $container, $composer, 'dump-autoload', '--no-interaction', '--working-dir', $appRoot)
             }
             $response = Invoke-DockerOutput -Context $Context -Arguments @(
                 'exec', $container, 'curl', '--silent', '--show-error', '--retry', '30', '--retry-connrefused', '--retry-delay', '1',

@@ -10,8 +10,8 @@ function Get-DockerCommandArguments {
     )
 
     $commandArguments = @('--context', $Context)
-    if ($Arguments.Count -gt 0 -and $Arguments[0] -eq 'run') {
-        $commandArguments += 'run'
+    if ($Arguments.Count -gt 0 -and $Arguments[0] -in 'run', 'create') {
+        $commandArguments += $Arguments[0]
         $commandArguments += $RunArguments
         if ($Arguments.Count -gt 1) {
             $commandArguments += $Arguments[1..($Arguments.Count - 1)]

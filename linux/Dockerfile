@@ -15,7 +15,7 @@ RUN case "$TARGETARCH" in \
     esac \
  && dotnet publish --runtime "linux-${runtimeArchitecture}"
 
-FROM php:${PHP_VERSION}-zts-trixie
+FROM php:${PHP_VERSION}-zts-trixie AS runtime
 
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
@@ -31,12 +31,17 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/install-php-extensions
-COPY linux/php-extensions.packages /tmp/extensions/bundled.packages
-COPY common/php-extensions.packages /tmp/extensions/downloaded.packages
-RUN tr -d '\r' < /tmp/extensions/bundled.packages > /tmp/php-extensions.packages \
- && tr -d '\r' < /tmp/extensions/downloaded.packages >> /tmp/php-extensions.packages \
- && xargs install-php-extensions < /tmp/php-extensions.packages \
- && rm -rf /tmp/extensions /tmp/php-extensions.packages
+COPY linux/install-extensions.sh linux/php-extensions.packages /tmp/extensions/
+# Purge the Imagick headers before install-php-extensions marks existing
+# packages as manually installed.
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libmagickwand-dev \
+ && sh /tmp/extensions/install-extensions.sh \
+ && apt-get purge -y --auto-remove libmagickwand-dev \
+ && xargs install-php-extensions < /tmp/extensions/bundled \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/* /tmp/extensions
 
 COPY linux/imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 
@@ -47,7 +52,6 @@ RUN git config --global --add safe.directory '*'
 ENV FARAH_APP_ROOT="/var/www" \
     FARAH_AUTOLOAD_FILE="vendor/autoload.php" \
     PATH="/farah/bin:${PATH}"
-HEALTHCHECK CMD ["farah", "health"]
 ENTRYPOINT []
 CMD ["farah", "serve"]
 
@@ -55,19 +59,15 @@ CMD ["farah", "serve"]
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ADD --chmod=755 https://getcomposer.org/download/latest-2.x/composer.phar /usr/local/bin/composer
 
-# Default application
-RUN composer require slothsoft/farah --no-interaction --prefer-dist --optimize-autoloader \
- && composer config license proprietary \
- && install -d -o www-data -g www-data /var/www/html \
+# Runtime checks
+RUN install -d -o www-data -g www-data /var/www/html \
  && rm -f /var/www/html/index.html \
- && test -f /var/www/vendor/autoload.php \
  && php -r 'exit(PHP_ZTS ? 0 : 1);' \
  && composer --version \
  && firefox --version \
  && git --version \
  && 7z --help > /dev/null \
- && unzip -v > /dev/null \
- && chown -R www-data:www-data /var/www
+ && unzip -v > /dev/null
 
 # Apache
 ENV SERVER_NAME=localhost
@@ -80,6 +80,7 @@ RUN a2enmod fcgid \
  && apache2ctl -t \
  && php -v \
  && php -m \
+ && php --ri ds \
  && php --ri parallel \
  && php --ri imagick \
  && php -m > /tmp/php-modules \
@@ -89,3 +90,11 @@ RUN a2enmod fcgid \
  && curl --version > /tmp/curl-version \
  && grep -E 'OpenSSL/3\.' /tmp/curl-version \
  && rm -f /tmp/php-modules /tmp/openssl-version /tmp/curl-version
+
+FROM runtime AS application
+
+RUN composer require slothsoft/farah --no-interaction --prefer-dist --optimize-autoloader \
+ && composer config license proprietary \
+ && test -f /var/www/vendor/autoload.php \
+ && chown -R www-data:www-data /var/www
+HEALTHCHECK CMD ["farah", "health"]

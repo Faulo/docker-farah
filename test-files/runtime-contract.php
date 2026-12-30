@@ -1,8 +1,8 @@
 <?php
 declare(strict_types = 1);
 
-$vector = new Ds\Vector([1, 2]);
-$vector->push(3);
+$sequence = new Ds\Seq([1, 2]);
+$sequence->push(3);
 
 $image = new Imagick();
 $image->newImage(2, 3, 'white', 'png');
@@ -24,7 +24,8 @@ if (extension_loaded('parallel')) {
 header('Content-Type: application/json');
 echo json_encode([
     'zts' => (bool) PHP_ZTS,
-    'vector' => $vector->toArray(),
+    'dsMajor' => (int) phpversion('ds'),
+    'sequence' => $sequence->toArray(),
     'dimensions' => $dimensions,
     'parallel' => $parallelResult
 ], JSON_THROW_ON_ERROR);

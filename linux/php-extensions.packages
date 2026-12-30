@@ -8,3 +8,6 @@ pdo_mysql
 sockets
 xsl
 zip
+ds https://codeload.github.com/php-ds/ext-ds/tar.gz/refs/heads/master
+imagick https://codeload.github.com/Imagick/imagick/tar.gz/refs/heads/master
+parallel

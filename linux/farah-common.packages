@@ -4,5 +4,8 @@ curl
 firefox-esr
 git
 imagemagick
+ghostscript
+libheif-plugin-aomenc
+libmagickcore-7.q16-10-extra
 p7zip-full
 unzip
