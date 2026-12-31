@@ -16,17 +16,17 @@ and tools for image processing, browser automation, and archive handling.
 
 ## Available images
 
-Active PHP variants are `8.2`, `8.3`, `8.4`, and `8.5`, all built with
-Zend Thread Safety (ZTS). The `latest` tag family aliases PHP `8.5`.
+Active PHP variants are `8.2`, `8.3`, `8.4`, `8.5`, and `8.6`, all built with
+Zend Thread Safety (ZTS). The `latest` tag family aliases PHP `8.6`.
 
-| Tag, shown for PHP 8.5 | Platform |
+| Tag, shown for PHP 8.6 | Platform |
 | --- | --- |
-| `8.5`, `latest` | Linux amd64, Linux arm64, and Windows amd64 |
-| `8.5-linux`, `latest-linux` | Linux amd64 and arm64 |
-| `8.5-linux-amd64`, `latest-linux-amd64` | Linux amd64 |
-| `8.5-linux-arm64`, `latest-linux-arm64` | Linux arm64 |
-| `8.5-windows`, `latest-windows` | Windows amd64, Server Core LTSC 2019 |
-| `8.5-windows-ltsc2019`, `latest-windows-ltsc2019` | Windows amd64, Server Core LTSC 2019 |
+| `8.6`, `latest` | Linux amd64, Linux arm64, and Windows amd64 |
+| `8.6-linux`, `latest-linux` | Linux amd64 and arm64 |
+| `8.6-linux-amd64`, `latest-linux-amd64` | Linux amd64 |
+| `8.6-linux-arm64`, `latest-linux-arm64` | Linux arm64 |
+| `8.6-windows`, `latest-windows` | Windows amd64, Server Core LTSC 2019 |
+| `8.6-windows-ltsc2019`, `latest-windows-ltsc2019` | Windows amd64, Server Core LTSC 2019 |
 
 The same versioned tag structure applies to every PHP variant. Use `latest`
 for automatic platform selection, a PHP tag to select a release line, or a
@@ -284,11 +284,11 @@ PHP branch, TS setting, compiler, and x64 architecture. The archive supplies
 supporting DLLs. No extension DLLs are stored in this repository. Windows
 bundled extensions are enabled in [`windows/php.ini`](windows/php.ini).
 
-Local builds require `slothsoft/farah:^2.0` and use **DS 2** for all PHP versions.
-This is a breaking change from published DS 1 images. Applications should
-require `"ext-ds": "^2.0"`,
-use `Ds\Seq` in place of `Ds\Vector`, and review custom map keys that
-implement `Ds\Hashable` for migration to `Ds\Key`.
+All active images include **DS 2**. The bundled application uses **Farah 2**,
+installed with `composer require slothsoft/farah` during the build.
+If your application uses DS 1, update its Composer requirement to
+`"ext-ds": "^2.0"`, replace `Ds\Vector` with `Ds\Seq`, and review custom map
+keys that implement `Ds\Hashable` for migration to `Ds\Key`.
 
 The active images no longer include ext-imap. Applications that require it
 must migrate to a PHP IMAP client compatible with ZTS; the Slothsoft Unity
@@ -335,21 +335,11 @@ match a published PHP variant. Build with a container engine matching the
 selected platform:
 
 ```console
-docker --context linux build --build-arg PHP_VERSION=8.5 --tag tmp/farah:latest --file linux/Dockerfile .
+docker --context linux build --build-arg PHP_VERSION=8.6 --tag tmp/farah:latest --file linux/Dockerfile .
 ```
 
 ```console
-docker --context windows build --build-arg PHP_VERSION=8.5 --tag tmp/farah:latest --file windows/Dockerfile .
-```
-
-### Local PHP 8.6 preview
-
-PHP 8.6 is outside the publication matrix. The `latest` tag stays on PHP 8.5.
-Build the preview with either local daemon.
-
-```console
-docker --context linux build --build-arg PHP_VERSION=8.6 --tag tmp/farah:8.6 --file linux/Dockerfile .
-docker --context windows build --build-arg PHP_VERSION=8.6 --tag tmp/farah:8.6 --file windows/Dockerfile .
+docker --context windows build --build-arg PHP_VERSION=8.6 --tag tmp/farah:latest --file windows/Dockerfile .
 ```
 
 To test PHP and Apache independently, add `--target runtime` to a build

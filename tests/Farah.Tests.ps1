@@ -158,7 +158,7 @@ Describe "Farah runtime [$Os, PHP $Variant]" {
     }
 
     It "provides PHP $Variant" {
-        $expectedVariant = $Variant -eq 'latest' ? '8.5' : $Variant
+        $expectedVariant = $Variant -eq 'latest' ? '8.6' : $Variant
         
         $version = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments @(
             'run', '--rm', $Image,
