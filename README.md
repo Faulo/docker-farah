@@ -203,11 +203,30 @@ the endpoint used by the image's health check.
 | `FARAH_APP_ROOT` | `/var/www` on Linux, `C:/www` on Windows | HTTP working directory, entered before Composer bootstrap |
 | `FARAH_AUTOLOAD_FILE` | `vendor/autoload.php` | Autoloader path relative to `FARAH_APP_ROOT`, or an absolute path |
 | `FARAH_PAGE_TYPE` | Unset | Default stream for sitemap pages without an explicit stream, on PHP 8.2 and newer |
+| `FARAH_TRUST_X_FORWARDED_PROTO` | `1` | Set to `0` to ignore `X-Forwarded-Proto`. Unset also means enabled. |
 | `MOZ_DISABLE_CONTENT_SANDBOX` | `1` | Disable Firefox's content-process sandbox for browser automation |
 
 Set `FARAH_PAGE_TYPE=xml` for `application/xhtml+xml`, or
 `FARAH_PAGE_TYPE=html` for `text/html`. Asset URLs do not inherit this
 setting.
+
+### Reverse proxies
+
+When a proxy terminates TLS and forwards requests over HTTP, have it send
+`X-Forwarded-Proto: https` for HTTPS clients and `X-Forwarded-Proto: http` for
+HTTP clients. The Farah front controller accepts a single `http` or `https`
+value, case-insensitively, for both pages and assets. Missing, invalid,
+repeated or comma-separated values leave the request URI unchanged.
+
+The controller keeps the request host, explicit public port, path and query.
+It ignores other forwarded headers and omits the backend listener port.
+Farah uses the configured sitemap domain for public asset links. This setting
+does not redirect requests or force HTTPS.
+
+**Strip or overwrite client-supplied `X-Forwarded-Proto` at the edge proxy.**
+If untrusted clients can reach Apache directly, set
+`FARAH_TRUST_X_FORWARDED_PROTO=0` to prevent them from choosing the scheme
+used in generated links.
 
 ### Composer startup modes
 

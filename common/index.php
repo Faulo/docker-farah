@@ -15,6 +15,18 @@ if ($appRoot !== false && $appRoot !== '' && !@chdir($appRoot)) {
 require_once getenv('FARAH_AUTOLOAD_FILE');
 
 $request = MessageFactory::createServerRequest($_SERVER, $_REQUEST, $_FILES);
+if (getenv('FARAH_TRUST_X_FORWARDED_PROTO') !== '0') {
+    $scheme = strtolower($request->getHeaderLine('X-Forwarded-Proto'));
+    if ($scheme === 'http' || $scheme === 'https') {
+        $uri = $request->getUri()->withScheme($scheme);
+        // Guzzle falls back to SERVER_PORT when Host omits the public port.
+        if (!preg_match('~:[0-9]+$~D', $_SERVER['HTTP_HOST'] ?? '')) {
+            $uri = $uri->withPort(null);
+        }
+        $request = $request->withUri($uri, true);
+    }
+}
+
 if (preg_match('~^/[^/]+@[^/]+~', $request->getUri()->getPath())) {
     $requestStrategy = new LookupAssetStrategy();
 } else {

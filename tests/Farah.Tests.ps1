@@ -80,10 +80,16 @@ BeforeAll {
             [string] $Container,
 
             [Parameter(Mandatory)]
-            [string] $Path
+            [string] $Path,
+
+            [string[]] $Headers = @()
         )
 
-        return Invoke-DockerOutput -Context $Context -Arguments @('exec', $Container, 'curl', '--fail', '--silent', '--show-error', "http://localhost$Path")
+        $arguments = @('exec', $Container, 'curl', '--fail', '--silent', '--show-error')
+        foreach ($header in $Headers) {
+            $arguments += @('--header', $header)
+        }
+        return Invoke-DockerOutput -Context $Context -Arguments ($arguments + "http://localhost$Path")
     }
 
     function Get-ResponseMediaType {
@@ -248,6 +254,71 @@ Describe "Farah runtime [$Os, PHP $Variant]" {
 }
 
 Describe "Farah HTTP behavior [$Os, PHP $Variant]" {
+    Context 'with forwarded protocol support <Mode>' -ForEach @(
+        @{
+            Mode = 'default'
+            Environment = @()
+            Cases = @(
+                @{ Scenario = 'HTTPS'; Values = @('https'); Scheme = 'https' }
+                @{ Scenario = 'mixed case'; Values = @('HtTpS'); Scheme = 'https' }
+                @{ Scenario = 'HTTP'; Values = @('http'); Scheme = 'http' }
+                @{ Scenario = 'absent'; Values = @(); Scheme = 'http' }
+                @{ Scenario = 'invalid'; Values = @('ftp'); Scheme = 'http' }
+                @{ Scenario = 'comma-separated'; Values = @('https, http'); Scheme = 'http' }
+                @{ Scenario = 'repeated'; Values = @('https', 'https'); Scheme = 'http' }
+            )
+        }
+        @{
+            Mode = 'disabled'
+            Environment = @('--env', 'FARAH_TRUST_X_FORWARDED_PROTO=0')
+            Cases = @(
+                @{ Scenario = 'HTTPS'; Values = @('https'); Scheme = 'http' }
+            )
+        }
+    ) {
+        BeforeAll {
+            $container = $null
+            $arguments = @('create', '--env', 'COMPOSER_UPDATE=skip') + $Environment + $Image
+            $container = Invoke-DockerOutput -Context $Context -RunArguments $DockerRunArguments -Arguments $arguments
+            Install-TestApplication $container
+            Get-ResponseStatus -Container $container -Path '/request/' -Retry | Should -Be '200'
+        }
+
+        AfterAll {
+            if ($container) {
+                Remove-TestContainer $container
+            }
+        }
+
+        It 'uses <Scheme> for asset and page requests with <Scenario> X-Forwarded-Proto' -ForEach $Cases {
+            $headers = @('Host: example.org', 'X-Forwarded-Host: ignored.test', 'X-Forwarded-Port: 9999')
+            foreach ($value in $Values) {
+                $headers += "X-Forwarded-Proto: $value"
+            }
+            foreach ($path in @('/slothsoft@farah/current-request?x=a%2Fb&y=2', '/request/?page=1')) {
+                [xml] $request = Get-ResponseBody -Container $container -Path $path -Headers $headers
+                $request.DocumentElement.GetAttribute('href') | Should -BeExactly "${Scheme}://example.org$path"
+            }
+        }
+
+        It 'keeps the configured sitemap domain with <Scenario> X-Forwarded-Proto' -ForEach $Cases {
+            $headers = @('Host: example.org')
+            foreach ($value in $Values) {
+                $headers += "X-Forwarded-Proto: $value"
+            }
+            [xml] $sitemap = Get-ResponseBody -Container $container -Path '/slothsoft@farah/current-sitemap' -Headers $headers
+            $sitemap.DocumentElement.GetAttribute('url') | Should -BeExactly "${Scheme}://localhost/"
+            $sitemap.SelectSingleNode('//*[@uri="/request/"]').GetAttribute('url') | Should -BeExactly "${Scheme}://localhost/request/"
+        }
+
+        It 'preserves an explicit public port' {
+            $headers = @('Host: example.org:8443', 'X-Forwarded-Proto: https')
+            [xml] $request = Get-ResponseBody -Container $container -Path '/request/' -Headers $headers
+            $scheme = $Mode -eq 'default' ? 'https' : 'http'
+            $request.DocumentElement.GetAttribute('href') | Should -BeExactly "${scheme}://example.org:8443/request/"
+        }
+    }
+
     Context 'with FARAH_PAGE_TYPE=<PageType>' -ForEach @(
         @{ PageType = 'xml'; ExpectedMediaType = 'application/xhtml+xml' }
         @{ PageType = 'html'; ExpectedMediaType = 'text/html' }

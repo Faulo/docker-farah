@@ -75,6 +75,10 @@ COPY windows/php.ini C:/tools/php/php.ini
 RUN & C:/build/Install-Php.ps1 -Version $env:PHP_VERSION; \
     Remove-Item -LiteralPath C:/build -Recurse -Force
 
+ENV FARAH_APP_ROOT="C:/www" \
+    FARAH_AUTOLOAD_FILE="vendor/autoload.php" \
+    FARAH_TRUST_X_FORWARDED_PROTO=1
+
 ADD https://getcomposer.org/download/latest-2.x/composer.phar C:/composer/bin/composer.phar
 # hadolint shell=powershell
 RUN $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path; \
@@ -110,8 +114,6 @@ COPY common/index.php C:/farah/index.php
 RUN git config --global --add safe.directory *; \
     C:/ProgramData/chocolatey/tools/shimgen.exe --output=C:/ProgramData/chocolatey/bin/farah.exe --path=C:/farah/farah.exe; \
     if ($LASTEXITCODE -ne 0) { throw ('Creating farah.exe failed with exit code {0}' -f $LASTEXITCODE) }
-ENV FARAH_APP_ROOT="C:/www" \
-    FARAH_AUTOLOAD_FILE="vendor/autoload.php"
 CMD ["farah", "serve"]
 
 FROM runtime AS application
